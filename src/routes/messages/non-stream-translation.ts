@@ -1,3 +1,5 @@
+import consola from "consola"
+
 import {
   type ChatCompletionResponse,
   type ChatCompletionsPayload,
@@ -51,7 +53,7 @@ function translateModelName(model: string): string {
   if (model.startsWith("claude-sonnet-4-")) {
     return model.replace(/^claude-sonnet-4-.*/, "claude-sonnet-4")
   } else if (model.startsWith("claude-opus-")) {
-    return model.replace(/^claude-opus-4-.*/, "claude-opus-4")
+    return model.replace(/^claude-opus-(\d+)-(\d+).*/, "claude-opus-$1.$2")
   }
   return model
 }
@@ -68,7 +70,18 @@ function translateAnthropicMessagesToOpenAI(
     : handleAssistantMessage(message),
   )
 
-  return [...systemMessages, ...otherMessages]
+  const messages = [...systemMessages, ...otherMessages]
+
+  // Some models (e.g. claude-opus-4.8) don't support assistant message
+  // prefill and require the conversation to end with a user message.
+  // If the last message isn't a user message, append one so the request
+  // is accepted. Content must be non-empty or Copilot drops the message.
+  const lastMessage = messages.at(-1)
+  if (lastMessage && lastMessage.role !== "user") {
+    messages.push({ role: "user", content: "Continue." })
+  }
+
+  return messages
 }
 
 function handleSystemPrompt(

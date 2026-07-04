@@ -28,22 +28,41 @@ export const createChatCompletions = async (
     "X-Initiator": isAgentCall ? "agent" : "user",
   }
 
-  const response = await fetch(`${copilotBaseUrl(state)}/chat/completions`, {
+  const requestBody = JSON.stringify(payload)
+  const url = `${copilotBaseUrl(state)}/chat/completions`
+  consola.info(`Copilot request -> ${url}\n${requestBody}`)
+
+  const response = await fetch(url, {
     method: "POST",
     headers,
-    body: JSON.stringify(payload),
+    body: requestBody,
   })
 
   if (!response.ok) {
-    consola.error("Failed to create chat completions", response)
-    throw new HTTPError("Failed to create chat completions", response)
+    const errorBody = await response.text()
+    consola.error(
+      `Copilot response <- ${response.status} ${response.statusText}\n${errorBody}`,
+    )
+    throw new HTTPError(
+      "Failed to create chat completions",
+      new Response(errorBody, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      }),
+    )
   }
 
   if (payload.stream) {
     return events(response)
   }
 
-  return (await response.json()) as ChatCompletionResponse
+  const responseBody = await response.text()
+  consola.info(
+    `Copilot response <- ${response.status} ${response.statusText}\n${responseBody}`,
+  )
+
+  return JSON.parse(responseBody) as ChatCompletionResponse
 }
 
 // Streaming types

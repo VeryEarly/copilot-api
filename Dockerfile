@@ -20,6 +20,8 @@ EXPOSE 4141
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget --spider -q http://localhost:4141/ || exit 1
 
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+COPY ./entrypoint.sh /entrypoint.sh
+RUN tr -d '\r' < /entrypoint.sh > /entrypoint.tmp \
+  && mv /entrypoint.tmp /entrypoint.sh \
+  && chmod +x /entrypoint.sh
 ENTRYPOINT ["/entrypoint.sh"]
